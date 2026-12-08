@@ -311,17 +311,14 @@ namespace only while every pool's labels name the pool's own namespace.
 Workers run with more privileges than Pod Security `baseline` allows, so an
 operator may keep them in a separate `privileged` namespace while Agents stay in
 `baseline` namespaces. `workerPoolRef.namespace` on a Harness or SandboxTemplate
-names such a pool. The installation decides which namespaces may hold referenced
-pools through the controller setting `substrate.workerPoolNamespaces`
-(Helm `config.substrate.workerPoolNamespaces`). A reference to a namespace that
-is not listed fails with `ReferenceResolutionFailed` for Agents and
-`WorkerPoolNotAllowed` for SandboxTemplates, before the pool is looked up.
+names such a pool. The reference is not restricted by the controller: whoever may
+write a Harness or SandboxTemplate may name any pool. Restrict that with RBAC on
+those resources, or with an admission policy such as a ValidatingAdmissionPolicy
+that pins `spec.substrate.workerPoolRef` per namespace. A pool that does not exist
+fails with `ReferenceResolutionFailed` for Agents and `WorkerPoolNotFound` for
+SandboxTemplates.
 
 ```yaml
-# Controller configuration
-substrate:
-  workerPoolNamespaces: [kagent-workers]
----
 apiVersion: api.kagent.dev/v1alpha3
 kind: Harness
 metadata:
@@ -341,10 +338,10 @@ Only placement moves: Actors, Sessions and sandboxes stay in the Atespace of the
 Agent or SandboxTemplate namespace, and credential-provider policies remain keyed
 on that namespace. The pool's namespace participates in the revision digest, so
 moving to another pool prepares a new revision, while references without a
-namespace keep their digests. The controller watches WorkerPools in the listed
-namespaces and nothing else there, so a shared worker namespace does not join
-`kubernetes.watchNamespaces`. With namespaced RBAC, the Helm chart grants
-read-only access to `workerpools` in each listed namespace outside `rbac.namespaces`.
+namespace keep their digests. The controller watches WorkerPools in all
+namespaces, also when `kubernetes.watchNamespaces` is set, so a shared worker
+namespace does not join it. With namespaced RBAC, the Helm chart grants
+cluster-wide read-only access to `workerpools`.
 
 Substrate and persistence failures during preparation report
 `Ready=False` with reason `RuntimePreparationFailed`, rather than remaining
